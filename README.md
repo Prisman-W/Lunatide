@@ -1,1 +1,18 @@
-# Lunatide
+# Lunatide (Android)
+
+Pemutar musik native: Kotlin, Jetpack Compose, Media3. Min. Android 8.0.
+
+## Build
+- **Android Studio:** Open folder ini, tunggu Gradle Sync, lalu Run.
+- **GitHub:** push isi folder ini ke repo, buka tab Actions > Build APK, unduh artifact `lunatide-debug-apk`.
+- **Terminal** (JDK 17 + Android SDK 35): `./gradlew assembleDebug`
+
+## Fitur
+Profil PIN (PBKDF2) dan sesi, pemutaran latar dengan notifikasi, antrean, playlist, suka,
+pencarian dan urutan, scan musik perangkat, Studio (rakit lagu sendiri), Ramalan Nada,
+misi harian, level, pencapaian, statistik 7 hari, equalizer, kecepatan, timer tidur,
+mode diam, mode kalem.
+
+## Catatan
+- Proyek belum pernah di-build dengan Android SDK.
+- PIN hanya kunci profil lokal, bukan enkripsi data.

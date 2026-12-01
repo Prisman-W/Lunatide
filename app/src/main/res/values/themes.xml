@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Lunatide" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF020A2E</item>
+        <item name="android:statusBarColor">#FF020A2E</item>
+        <item name="android:navigationBarColor">#FF020A2E</item>
+    </style>
+</resources>
