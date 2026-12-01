@@ -16,7 +16,7 @@ class SynthTest {
     }
 
     @Test fun wavSizeMatchesSamples() {
-        val file = File.createTempFile("lt", ".wav").also { it.delete() }
+        val file = File.createTempFile("lunatide", ".wav").also { it.delete() }
         Synth.writeWav(FloatArray(100), file)
         assertEquals(244L, file.length())
         file.delete()
