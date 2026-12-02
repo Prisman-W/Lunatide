@@ -84,7 +84,7 @@ fun LoginScreen(vm: MainViewModel) {
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             repeat(4) { i ->
-                val scale by animateDpAsState(if (i < pin.length) 22.dp else 16.dp, label = "dot")
+                val scale by animateDpAsState(if (i < pin.length) 22.dp else 16.dp, spring(dampingRatio = 0.4f, stiffness = 600f), label = "dot")
                 Box(Modifier.size(scale).rotate(45f).background(if (i < pin.length) Cyan else Blue))
             }
         }
@@ -92,8 +92,7 @@ fun LoginScreen(vm: MainViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { key ->
                     Box(
-                        Modifier.weight(1f).height(52.dp).clip(Slant()).background(Blue.copy(alpha = 0.6f))
-                            .clickable { press(key) },
+                        Modifier.weight(1f).height(52.dp).springPress { press(key) }.clip(Slant()).background(Blue.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.Center,
                     ) { Text(key, style = MaterialTheme.typography.headlineMedium) }
                 }

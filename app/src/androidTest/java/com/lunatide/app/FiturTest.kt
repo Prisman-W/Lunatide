@@ -59,13 +59,18 @@ class FiturTest {
         error("unreachable")
     }
 
-    /** Cari teks, geser layar ke bawah kalau belum kelihatan. */
+    /** Cari teks: tunggu sebentar (animasi masuk), lalu geser ke bawah, lalu ke atas. */
     private fun scrollTo(text: String, exact: Boolean = false): UiObject2 {
-        repeat(14) {
+        val settle = System.currentTimeMillis() + 1_500
+        while (System.currentTimeMillis() < settle) { find(text, exact)?.let { return it }; Thread.sleep(200) }
+        val w = device.displayWidth; val h = device.displayHeight
+        repeat(8) {
+            device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.32).toInt(), 18); Thread.sleep(250)
             find(text, exact)?.let { return it }
-            val w = device.displayWidth; val h = device.displayHeight
-            device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.32).toInt(), 18)
-            Thread.sleep(300)
+        }
+        repeat(14) {
+            device.swipe(w / 2, (h * 0.32).toInt(), w / 2, (h * 0.78).toInt(), 18); Thread.sleep(250)
+            find(text, exact)?.let { return it }
         }
         fail("Tidak ketemu setelah digeser: \"$text\". Layar berisi: ${dump()}")
         error("unreachable")
@@ -90,7 +95,17 @@ class FiturTest {
     private fun step(name: String, block: () -> Unit) {
         Log.i("FiturTest", "LANGKAH: $name")
         try { block(); Log.i("FiturTest", "LOLOS: $name") }
-        catch (e: Throwable) { Log.e("FiturTest", "GAGAL: $name -> ${e.message}"); gagal += "$name: ${e.message}" }
+        catch (e: Throwable) { Log.e("FiturTest", "GAGAL: $name -> ${e.message}"); gagal += "$name: ${e.message}"; pulihkan() }
+    }
+
+    /** Tutup panel yang tertinggal supaya langkah berikutnya mulai dari layar utama. */
+    private fun pulihkan() {
+        runCatching {
+            device.findObject(By.text("Sentuh untuk kembali"))?.click()
+            device.findObject(By.text("Tutup"))?.click(); Thread.sleep(500)
+            device.findObject(By.text("Batal"))?.click(); Thread.sleep(300)
+            device.findObject(By.text("▼ Tutup"))?.click(); Thread.sleep(500)
+        }
     }
 
     // ---- alur ----

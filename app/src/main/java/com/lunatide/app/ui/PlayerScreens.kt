@@ -10,11 +10,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,23 +84,33 @@ private fun SpinningDisc(playing: Boolean, modifier: Modifier) {
     }
 }
 
+/** Bulan di tengah: bayangannya bergeser mengikuti progres lagu. Cincin batang bergetar mengikuti tingkat suara. */
 @Composable
 private fun Visualizer(vm: MainViewModel, modifier: Modifier) {
     val clock = animationSeconds()
+    val lite = LocalLite.current
+    val count = if (lite) 36 else 72
     Canvas(modifier) {
         val t = clock.value
         val level = vm.level()
+        val p = vm.player
+        val progress = if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f
         val base = size.minDimension * 0.28f
-        for (i in 0 until 72) {
+        for (i in 0 until count) {
             val wobble = abs(sin(i * 0.7f + t * 3) * sin(i * 0.23f - t * 2))
             val length = base * (0.08f + wobble * (0.12f + level * 0.55f))
-            rotate(i * 5f + t * 15f) {
+            rotate(i * (360f / count) + t * 15f) {
                 drawLine(if (i % 3 == 0) Foam else Cyan, Offset(center.x, center.y - base - 12),
-                    Offset(center.x, center.y - base - 12 - length), strokeWidth = 7f)
+                    Offset(center.x, center.y - base - 12 - length), strokeWidth = if (lite) 10f else 7f)
             }
         }
-        drawCircle(Foam, base * (1 + level * 0.08f))
-        drawCircle(Blue, base * 0.8f, Offset(center.x + sin(t * 0.5f) * base * 0.45f, center.y - base * 0.18f))
+        val radius = base * (1 + level * 0.08f)
+        drawCircle(Brush.radialGradient(listOf(Cyan.copy(alpha = 0.35f), Cyan.copy(alpha = 0f)), center, radius * 1.9f), radius * 1.9f, center)
+        drawCircle(Foam, radius)
+        // Fase bulan: bayangan menyapu dari kiri ke kanan selama lagu berjalan.
+        val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
+        val shift = (progress * 2f - 1f) * radius * 2.05f * -1f
+        clipPath(circle) { drawCircle(Blue, radius * 1.02f, Offset(center.x + shift, center.y)) }
     }
 }
 
@@ -122,13 +141,22 @@ fun NowPlayingScreen(vm: MainViewModel, open: (Sheet) -> Unit, onClose: () -> Un
                 ) { _, amount -> total += amount }
             },
         )
-        Text(p.title, style = MaterialTheme.typography.headlineMedium, maxLines = 2)
-        Text(p.artist, color = Muted)
+        AnimatedContent(
+            p.title to p.artist,
+            transitionSpec = { (slideInVertically { it / 3 } + fadeIn(tween(200))) togetherWith (slideOutVertically { -it / 3 } + fadeOut(tween(120))) },
+            label = "title",
+        ) { (title, artist) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 2)
+                Text(artist, color = Muted)
+            }
+        }
         Slider(
             dragging ?: if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f,
             { dragging = it; vm.touch() },
             onValueChangeFinished = { dragging?.let(vm::seek); dragging = null },
             enabled = p.durationMs > 0,
+            colors = SliderDefaults.colors(thumbColor = Foam, activeTrackColor = Cyan, inactiveTrackColor = Blue),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(time(p.positionMs)); Text(time(p.durationMs))

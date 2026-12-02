@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lunatide.app.MainViewModel
@@ -32,7 +33,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.trackList(
     if (tracks.isEmpty()) item(key = "$section-empty") { Text("Masih kosong.", color = Muted) }
     items(tracks.size, key = { "$section-${tracks[it].id}" }) { i ->
         val track = tracks[i]
-        TrackRow(track, vm.player.trackId == track.id, onClick = { vm.play(tracks, i) }) {
+        TrackRow(track, vm.player.trackId == track.id, Modifier.enter(i), onClick = { vm.play(tracks, i) }) {
             IconTap("⋮", "Menu ${track.title}") { open(Sheet.TrackMenu(track)) }
         }
     }
@@ -52,7 +53,7 @@ fun HomeScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
             LinearProgressIndicator({ profile.xp % 100 / 100f }, Modifier.fillMaxWidth().padding(top = 8.dp).height(10.dp))
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(Slant()).background(Deep).padding(horizontal = 22.dp, vertical = 14.dp)) {
+            Column(Modifier.fillMaxWidth().enter(1).clip(Slant()).background(Deep).padding(horizontal = 22.dp, vertical = 14.dp)) {
                 Text("MISI HARIAN", color = Cyan, style = MaterialTheme.typography.titleMedium)
                 Text("Dengarkan 10 menit hari ini (${time(today.coerceAtMost(QUEST_SECONDS) * 1000L)} / 10:00)")
                 LinearProgressIndicator({ (today / QUEST_SECONDS.toFloat()).coerceAtMost(1f) }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
@@ -66,7 +67,7 @@ fun HomeScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(Catalog.songs, key = { it.id }) { track ->
                     val index = Catalog.songs.indexOf(track)
-                    Column(Modifier.width(140.dp).bob(index * 300).clickable { vm.play(Catalog.songs, index) }) {
+                    Column(Modifier.width(140.dp).enter(index + 2).bob(index * 300).springPress { vm.play(Catalog.songs, index) }) {
                         CoverArt(track, Modifier.size(140.dp))
                         Text(track.title, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium)
@@ -105,7 +106,9 @@ fun SearchScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
                 label = { Text("Judul atau artis") }, singleLine = true)
         }
         item { Heading(if (query.isBlank()) "Sedang tren online" else "Hasil online") }
-        if (vm.online.loading) item(key = "online-loading") { Text("Memuat...", color = Muted) }
+        if (vm.online.loading) item(key = "online-loading") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { repeat(3) { SkeletonRow(it) } }
+        }
         vm.online.error?.let { error ->
             item(key = "online-error") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -126,4 +129,14 @@ fun SearchScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
         item { Heading("${local.size} lagu") }
         trackList(vm, local, "search", open)
     }
+}
+
+/** Kerangka pemuatan: kotak berdenyut mengikuti jam bersama. */
+@Composable
+private fun SkeletonRow(index: Int) {
+    val clock = animationSeconds()
+    Box(
+        Modifier.fillMaxWidth().height(58.dp).graphicsLayer { alpha = 0.35f + 0.25f * kotlin.math.sin(clock.value * 4f + index) }
+            .clip(Slant()).background(Deep),
+    )
 }

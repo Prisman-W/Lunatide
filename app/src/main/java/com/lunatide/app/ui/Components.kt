@@ -1,5 +1,6 @@
 package com.lunatide.app.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Canvas
@@ -33,15 +34,13 @@ val LocalCalm = compositionLocalOf { false }
 
 fun time(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
 
-/** Gerak naik-turun saat diam. Mati di mode kalem. */
+/** Gerak naik-turun saat diam. Mati di mode kalem. Dibaca di tahap layer, tidak recompose. */
 @Composable
 fun Modifier.bob(delayMs: Int = 0, distance: Float = 4f): Modifier {
     if (LocalCalm.current) return this
-    val y = rememberInfiniteTransition(label = "bob").animateFloat(
-        -distance, distance,
-        infiniteRepeatable(tween(2200, delayMs, FastOutSlowInEasing), RepeatMode.Reverse), label = "y",
-    )
-    return graphicsLayer { translationY = y.value * density }
+    val clock = LocalClock.current
+    val phase = delayMs / 1000f
+    return graphicsLayer { translationY = kotlin.math.sin((clock.value + phase) * 1.4f) * distance * density }
 }
 
 @Composable
@@ -51,9 +50,11 @@ fun SlantButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "press")
+    val scale = animateFloatAsState(
+        if (pressed) 0.9f else 1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium), label = "press",
+    )
     Box(
-        modifier.scale(scale).heightIn(min = 48.dp).clip(Slant())
+        modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.heightIn(min = 48.dp).clip(Slant())
             .background(if (selected) Foam else Blue)
             .clickable(source, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
@@ -78,7 +79,7 @@ fun Heading(text: String) = Text(
 
 @Composable
 fun PageTitle(text: String) = Text(
-    text.uppercase(), Modifier.graphicsLayer { rotationZ = -3f }.padding(vertical = 12.dp),
+    text.uppercase(), Modifier.enter(0).graphicsLayer { rotationZ = -3f }.padding(vertical = 12.dp),
     style = MaterialTheme.typography.displayLarge,
 )
 
@@ -105,9 +106,10 @@ fun TrackRow(
     track: Track, active: Boolean, modifier: Modifier = Modifier,
     onClick: () -> Unit, trailing: @Composable RowScope.() -> Unit,
 ) {
+    val tint by animateColorAsState(if (active) Blue else Deep.copy(alpha = 0.8f), tween(260), label = "rowTint")
     Row(
-        modifier.fillMaxWidth().clip(Slant()).background(if (active) Blue else Deep.copy(alpha = 0.8f))
-            .clickable(onClick = onClick).padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 10.dp),
+        modifier.fillMaxWidth().springPress(onClick = onClick).clip(Slant()).background(tint)
+            .padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverArt(track, Modifier.size(46.dp))
@@ -119,6 +121,7 @@ fun TrackRow(
                 color = if (active) Foam else Muted, maxLines = 1, style = MaterialTheme.typography.bodySmall,
             )
         }
+        if (active) EqBars(Modifier.padding(end = 4.dp))
         trailing()
     }
 }

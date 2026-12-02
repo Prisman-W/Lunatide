@@ -1,5 +1,9 @@
 package com.lunatide.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
@@ -32,7 +37,10 @@ fun ProfileScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit, on
     val favorite = profile.playCounts.maxByOrNull { it.value }?.key?.let(vm::track)
     Page {
         item { PageTitle(profile.name) }
-        item { Text("Level ${profile.level} · ${profile.rank} · ${profile.xp} XP") }
+        item {
+            val xp by animateIntAsState(profile.xp, tween(900), label = "xp")
+            Text("Level ${profile.level} · ${profile.rank} · $xp XP")
+        }
         item { Text("${profile.totalPlays} kali putar · ${profile.totalSeconds / 60} menit (30 hari)") }
         item { Text("Lagu favorit: ${favorite?.title ?: "belum ada"}") }
         item { Heading("7 hari terakhir") }
@@ -109,17 +117,24 @@ fun ProfileScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit, on
 @Composable
 fun SheetHost(vm: MainViewModel, sheet: Sheet, open: (Sheet) -> Unit, close: () -> Unit) {
     val profile = vm.profile ?: return
+    // Panel naik dengan pegas, latar gelap memudar masuk. Tombol tutup tetap terlihat di bawah.
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 380f)) }
     Box(
-        Modifier.fillMaxSize().background(Ink.copy(alpha = 0.75f))
+        Modifier.fillMaxSize().graphicsLayer { alpha = appear.value.coerceIn(0f, 1f) }.background(Ink.copy(alpha = 0.75f))
             .clickable(interactionSource = null, indication = null, onClick = close),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
-            Modifier.fillMaxWidth().fillMaxHeight(0.85f).wrapContentHeight(Alignment.Bottom)
+            Modifier.fillMaxWidth().fillMaxHeight(0.88f).wrapContentHeight(Alignment.Bottom)
+                .graphicsLayer { translationY = (1f - appear.value) * 160.dp.toPx() }
                 .background(Deep).clickable(interactionSource = null, indication = null) {}
-                .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp),
         ) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             when (sheet) {
                 Sheet.Timer -> {
                     val mode by AudioSettings.sleep.collectAsState()
@@ -210,7 +225,8 @@ fun SheetHost(vm: MainViewModel, sheet: Sheet, open: (Sheet) -> Unit, close: () 
                     SlantButton(sheet.action, selected = false) { close(); sheet.onYes() }
                 }
             }
-            SlantButton(if (sheet is Sheet.Confirm) "Batal" else "Tutup", onClick = close)
+            }
+            SlantButton(if (sheet is Sheet.Confirm) "Batal" else "Tutup", Modifier.padding(vertical = 12.dp), onClick = close)
         }
     }
 }
