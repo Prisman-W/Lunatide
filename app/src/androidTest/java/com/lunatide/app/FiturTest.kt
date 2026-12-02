@@ -160,8 +160,8 @@ class FiturTest {
             tab("SEARCH")
             waitFor("Judul atau artis")
             type("Kaca")
-            waitFor("Kaca Biru")
             waitFor("Hasil online")
+            scrollTo("Kaca Biru") // lagu lokal ada di bawah hasil online
         }
         step("pustaka dan playlist") {
             tab("LIBRARY")
@@ -187,8 +187,7 @@ class FiturTest {
             type("Karya Uji")
             tap("Simpan", exact = true)
             scrollTo("Karyaku")
-            // Satu di kolom judul, satu di daftar karya.
-            if (device.findObjects(By.text(like("Karya Uji"))).size < 2) fail("Karya tidak masuk daftar. Layar berisi: ${dump()}")
+            scrollTo("Menu Karya Uji") // karya masuk daftar Karyaku
         }
         step("profil dan pengaturan") {
             tab("PROFILE")
