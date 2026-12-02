@@ -72,7 +72,11 @@ class FiturTest {
     }
 
     private fun tap(text: String, exact: Boolean = false) { scrollTo(text, exact).click(); Thread.sleep(400) }
-    private fun tab(name: String) { waitRes("tab-$name").click(); Thread.sleep(500) }
+    private fun tab(name: String) {
+        // Layar diam bisa muncul kalau tes menunggu lama; sentuh untuk menutupnya.
+        device.findObject(By.text("Sentuh untuk kembali"))?.click()
+        waitRes("tab-$name").click(); Thread.sleep(500)
+    }
     private fun type(value: String) {
         val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
         if (field == null) fail("Kolom teks tidak ditemukan. Layar berisi: ${dump()}")
@@ -110,26 +114,25 @@ class FiturTest {
         }
         step("timer tidur") {
             tap("☾ ")
-            waitFor("Timer tidur bulan")
+            scrollTo("Timer tidur bulan")
             tap("+5", exact = true)
             tap("Mulai timer")
-            waitFor("Matikan timer")
             tap("Matikan timer")
             tap("Tutup", exact = true)
         }
         step("suara dan equalizer") {
-            tap("Suara", exact = true); waitFor("Equalizer"); waitFor("Kecepatan")
+            tap("Suara", exact = true); scrollTo("Equalizer"); scrollTo("Kecepatan")
             tap("Tutup", exact = true)
         }
         step("antrean") {
-            tap("Antrean", exact = true); waitFor("Antrean (")
+            tap("Antrean", exact = true); scrollTo("Antrean (")
             tap("Tutup", exact = true)
         }
         step("menu lagu") {
-            tap("⋮ Menu lagu"); waitFor("Putar berikutnya"); tap("Tambah ke antrean")
+            tap("⋮ Menu lagu"); scrollTo("Putar berikutnya"); tap("Tambah ke antrean")
         }
         step("bantuan") {
-            tap("? Bantuan"); waitFor("Tutup", exact = true); tap("Tutup", exact = true)
+            tap("? Bantuan"); tap("Tutup", exact = true)
         }
         step("jeda lalu putar lagi") {
             tap("▼ Tutup", exact = true)
@@ -152,7 +155,7 @@ class FiturTest {
             tap("Buat", exact = true)
             waitFor("+ Isi lagu")
             tap("+ Isi lagu")
-            waitFor("Isi Uji")
+            scrollTo("Isi Uji")
             tap("Kaca Biru")
             tap("Tutup", exact = true)
             waitFor("Kaca Biru")
@@ -182,7 +185,7 @@ class FiturTest {
         }
         step("keluar dan masuk lagi") {
             tap("Kunci / keluar")
-            waitFor("Konfirmasi")
+            scrollTo("Konfirmasi")
             tap("Ya, keluar", exact = true)
             waitFor("Masukkan PIN", 20_000)
             pin("1234")
