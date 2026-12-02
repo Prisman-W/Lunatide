@@ -37,13 +37,16 @@ jobs:
           name: lunatide-apk
           path: Lunatide.apk
 
-  # Gerbang: APK dipasang dan dibuka di emulator. Rilis hanya terbit kalau lolos.
+  # Gerbang: APK dibuka di emulator, lalu semua fitur dijalankan lewat layar. Rilis hanya terbit kalau lolos.
   smoke:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
       - uses: actions/download-artifact@v4
         with: { name: lunatide-apk }
       - name: Aktifkan KVM
@@ -57,12 +60,17 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash scripts/smoke.sh Lunatide.apk
+          script: |
+            bash scripts/smoke.sh Lunatide.apk
+            bash scripts/fitur.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: logcat
-          path: logcat.txt
+          path: |
+            logcat.txt
+            logcat-fitur.txt
+            app/build/reports/androidTests
           if-no-files-found: ignore
 
   release:
@@ -76,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="Build #${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA:0:7}. Lolos tes emulator. Versi uji, mungkin belum stabil."
+          NOTES="Build #${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA:0:7}. Lolos tes semua fitur di emulator. Versi uji, mungkin belum stabil."
           gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease --title "Lunatide Nightly" --notes "$NOTES" --target "$GITHUB_SHA"
           gh release upload nightly Lunatide.apk --clobber
           gh release edit nightly --notes "$NOTES" --target "$GITHUB_SHA" --prerelease

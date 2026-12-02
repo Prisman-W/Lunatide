@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.lunatide.app.MainViewModel
@@ -48,7 +49,7 @@ fun MiniPlayer(vm: MainViewModel, onExpand: () -> Unit) {
             Modifier.fillMaxWidth().height(3.dp),
         )
         Row(
-            Modifier.clickable(onClick = onExpand).padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.testTag("miniplayer").clickable(onClick = onExpand).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpinningDisc(p.playing, Modifier.size(44.dp))

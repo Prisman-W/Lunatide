@@ -14,6 +14,7 @@ android {
         // Nomor build CI dipakai agar tiap versi baru bisa menimpa versi lama.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         // Kunci tetap dari rahasia CI. Tanpa kunci yang sama, pembaruan tidak bisa menimpa versi lama.
@@ -59,6 +60,9 @@ dependencies {
     // YouTube Music lewat InnerTube (tidak resmi), lisensi GPL-3.0.
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

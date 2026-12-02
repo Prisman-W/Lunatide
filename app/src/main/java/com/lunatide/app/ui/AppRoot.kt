@@ -12,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +39,7 @@ sealed interface Sheet {
     data class Confirm(val text: String, val action: String, val onYes: () -> Unit) : Sheet
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AppRoot(vm: MainViewModel) {
     val profile = vm.profile
@@ -58,7 +62,7 @@ fun AppRoot(vm: MainViewModel) {
 
     CompositionLocalProvider(LocalCalm provides (profile?.calm == true)) {
         Box(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) { awaitPointerEvent(PointerEventPass.Initial); vm.touch() }
                 }
@@ -87,7 +91,7 @@ fun AppRoot(vm: MainViewModel) {
                     Row(Modifier.fillMaxWidth().background(Ink).padding(4.dp)) {
                         Tab.entries.forEach { item ->
                             Column(
-                                Modifier.weight(1f).heightIn(min = 52.dp)
+                                Modifier.weight(1f).heightIn(min = 52.dp).testTag("tab-${item.name}")
                                     .background(if (tab == item) Foam else Ink, Slant(6f))
                                     .clickable { tab = item; playlist = null },
                                 horizontalAlignment = Alignment.CenterHorizontally,
