@@ -87,7 +87,8 @@ fun SearchScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var mood by rememberSaveable { mutableStateOf<Mood?>(null) }
     var sort by rememberSaveable { mutableStateOf("asli") }
-    val found = vm.allTracks()
+    LaunchedEffect(query) { vm.searchOnline(query) }
+    val local = vm.allTracks().filter { !it.isOnline }
         .filter { (it.title + " " + it.artist).contains(query.trim(), true) }
         .filter { mood == null || (it.uri == null && it.mood == mood) }
         .let { list ->
@@ -103,10 +104,26 @@ fun SearchScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
             OutlinedTextField(query, { query = it; vm.touch() }, Modifier.fillMaxWidth(),
                 label = { Text("Judul atau artis") }, singleLine = true)
         }
+        item { Heading(if (query.isBlank()) "Sedang tren online" else "Hasil online") }
+        if (vm.online.loading) item(key = "online-loading") { Text("Memuat...", color = Muted) }
+        vm.online.error?.let { error ->
+            item(key = "online-error") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(error, color = Hot)
+                    SlantButton("↻ Coba lagi") { vm.searchOnline(query) }
+                }
+            }
+        }
+        if (vm.online.error == null && !vm.online.loading && vm.online.results.isNotEmpty()) trackList(vm, vm.online.results, "online", open)
+        else if (vm.online.error == null && !vm.online.loading) item(key = "online-empty") { Text("Tidak ada hasil online.", color = Muted) }
+        item(key = "online-credit") {
+            Text("Musik online dari Audius. Hak cipta milik para artis. Memutar online memakai kuota internet.",
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        item { Heading("Koleksimu") }
         item { Choices(listOf<Pair<Mood?, String>>(null to "Semua") + Mood.entries.map { it to it.label }, mood) { mood = it } }
-        item { Heading("Urutkan") }
         item { Choices(listOf("asli" to "Asli", "judul" to "Judul", "populer" to "Terpopuler"), sort) { sort = it } }
-        item { Heading("${found.size} hasil") }
-        trackList(vm, found, "search", open)
+        item { Heading("${local.size} lagu") }
+        trackList(vm, local, "search", open)
     }
 }

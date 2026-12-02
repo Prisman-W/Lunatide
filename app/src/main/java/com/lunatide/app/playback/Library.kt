@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.lunatide.app.audio.Synth
+import com.lunatide.app.data.Audius
 import com.lunatide.app.data.Mood
 import com.lunatide.app.data.Track
 import kotlinx.coroutines.Dispatchers
@@ -21,12 +22,20 @@ class TrackFiles(private val context: Context) {
     val envelopes = ConcurrentHashMap<String, FloatArray>()
 
     suspend fun mediaItem(track: Track): MediaItem {
-        val uri = track.uri?.let(Uri::parse) ?: Uri.fromFile(wav(track))
+        val raw = track.uri
+        val uri = when {
+            raw == null -> Uri.fromFile(wav(track))
+            track.isOnline -> Uri.parse(withContext(Dispatchers.IO) { Audius.streamUrl(raw.removePrefix("audius:")) })
+            else -> Uri.parse(raw)
+        }
         return MediaItem.Builder()
             .setMediaId(track.id)
             .setUri(uri)
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist)
+                    .setArtworkUri(track.artwork?.let(Uri::parse)).build(),
+            )
             .build()
     }
 

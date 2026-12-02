@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import com.lunatide.app.data.Track
 
 val LocalCalm = compositionLocalOf { false }
@@ -83,6 +85,10 @@ fun PageTitle(text: String) = Text(
 /** Sampul abstrak unik per lagu. */
 @Composable
 fun CoverArt(track: Track, modifier: Modifier) {
+    if (track.artwork != null) {
+        AsyncImage(track.artwork, null, modifier.clip(Slant(6f)).background(Deep), contentScale = ContentScale.Crop)
+        return
+    }
     val seed = track.seed
     Canvas(modifier.clip(Slant(6f))) {
         val top = Color.hsv(190f + (seed * 9 % 55), 0.85f, 0.95f)
@@ -109,7 +115,7 @@ fun TrackRow(
             Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
                 if (track.uri == null) "${track.artist} · ${track.mood.label} · ${time(track.durationMs)}"
-                else "${track.artist} · ${time(track.durationMs)}",
+                else "${track.artist} · ${time(track.durationMs)}" + if (track.isOnline) " · Audius" else "",
                 color = if (active) Foam else Muted, maxLines = 1, style = MaterialTheme.typography.bodySmall,
             )
         }

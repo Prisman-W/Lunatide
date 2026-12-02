@@ -81,6 +81,11 @@ fun ProfileScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit, on
                 Switch(profile.calm, vm::setCalm); Text("  Mode kalem (animasi latar mati)")
             }
         }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(profile.wifiOnly, vm::setWifiOnly); Text("  Musik online hanya lewat Wi-Fi (hemat kuota)")
+            }
+        }
         item { Text("Mode diam muncul setelah") }
         item { Choices(listOf(20 to "20 detik", 45 to "45 detik", 120 to "2 menit", 0 to "Tidak pernah"), profile.idleSeconds, vm::setIdle) }
         item { SlantButton("Coba mode diam", selected = false, onClick = onIdle) }
@@ -118,10 +123,28 @@ fun SheetHost(vm: MainViewModel, sheet: Sheet, open: (Sheet) -> Unit, close: () 
             when (sheet) {
                 Sheet.Timer -> {
                     val mode by AudioSettings.sleep.collectAsState()
+                    var minutes by remember { mutableStateOf(15) }
+                    var finish by remember { mutableStateOf(false) }
+                    var fade by remember { mutableStateOf(true) }
                     Heading("Timer tidur bulan")
                     Text(timerLabel(), color = Cyan, style = MaterialTheme.typography.displayLarge)
-                    val current: Int? = when (val m = mode) { SleepMode.Off -> 0; SleepMode.EndOfTrack -> null; is SleepMode.At -> m.minutes }
-                    Choices(listOf<Pair<Int?, String>>(0 to "Mati", null to "Akhir lagu", 5 to "5 menit", 15 to "15 menit", 30 to "30 menit", 60 to "60 menit"), current, vm::setSleep)
+                    Text("Durasi: %d jam %02d menit".format(minutes / 60, minutes % 60))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SlantButton("-5", selected = false) { minutes = (minutes - 5).coerceAtLeast(1) }
+                        SlantButton("-1", selected = false) { minutes = (minutes - 1).coerceAtLeast(1) }
+                        SlantButton("+1", selected = false) { minutes = (minutes + 1).coerceAtMost(1439) }
+                        SlantButton("+5", selected = false) { minutes = (minutes + 5).coerceAtMost(1439) }
+                    }
+                    Choices(listOf(5 to "5 mnt", 15 to "15 mnt", 30 to "30 mnt", 60 to "1 jam", 120 to "2 jam"), minutes) { minutes = it }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(finish, { finish = it }); Text("  Selesaikan lagu yang sedang diputar")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(fade && !finish, { fade = it }, enabled = !finish); Text("  Suara mengecil pelan-pelan (20 detik)")
+                    }
+                    SlantButton("☾ Mulai timer") { vm.startSleep(minutes, finish, fade && !finish) }
+                    SlantButton("Berhenti di akhir lagu ini", selected = false) { vm.sleepEndOfTrack() }
+                    if (mode != SleepMode.Off) SlantButton("Matikan timer", selected = false) { vm.sleepOff() }
                 }
                 Sheet.Sound -> {
                     Heading("Suara")

@@ -77,7 +77,7 @@ class Store(context: Context) {
             }
         })
         .put("xp", p.xp).put("calm", p.calm).put("idle", p.idleSeconds).put("eq", p.eqPreset)
-        .put("logins", JSONArray(p.logins)).put("quest", p.questClaimed)
+        .put("logins", JSONArray(p.logins)).put("quest", p.questClaimed).put("wifiOnly", p.wifiOnly)
 
     private fun decode(o: JSONObject): Profile {
         val lists = o.getJSONObject("playlists")
@@ -99,6 +99,7 @@ class Store(context: Context) {
             xp = o.getInt("xp"), calm = o.getBoolean("calm"), idleSeconds = o.getInt("idle"),
             eqPreset = o.getInt("eq"), logins = List(logins.length()) { logins.getLong(it) },
             questClaimed = o.getString("quest"),
+            wifiOnly = o.optBoolean("wifiOnly", false),
         )
     }
 }

@@ -22,8 +22,10 @@ data class Track(
     val artist: String = "Lunatide Synth",
     val uri: String? = null,
     val localDurationMs: Long = 0,
+    val artwork: String? = null,
 ) {
     val durationMs: Long get() = if (uri != null) localDurationMs else bars * 240_000L / bpm
+    val isOnline: Boolean get() = uri?.startsWith("audius:") == true
 }
 
 object Catalog {
@@ -55,6 +57,7 @@ data class Profile(
     val eqPreset: Int = 0,
     val logins: List<Long> = emptyList(),
     val questClaimed: String = "",
+    val wifiOnly: Boolean = false,
     val guest: Boolean = false,
 ) {
     val level get() = xp / 100 + 1

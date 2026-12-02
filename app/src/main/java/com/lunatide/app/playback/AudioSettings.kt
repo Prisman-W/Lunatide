@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 sealed interface SleepMode {
     data object Off : SleepMode
     data object EndOfTrack : SleepMode
-    data class At(val deadline: Long, val minutes: Int) : SleepMode
+    data class At(val deadline: Long, val minutes: Int, val finishSong: Boolean, val fade: Boolean) : SleepMode
 }
 
 /** Dibagi antara UI dan service (satu proses). Timer tetap jalan saat layar mati. */

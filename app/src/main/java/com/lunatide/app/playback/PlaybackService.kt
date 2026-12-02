@@ -61,12 +61,12 @@ class PlaybackService : MediaSessionService() {
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> {
-                    // Hanya terima file cache sendiri atau MediaStore.
+                    // Terima file cache sendiri, MediaStore, dan stream https (Audius).
                     val cache = "file://" + cacheDir.absolutePath
                     val resolved = mediaItems.mapNotNull { item ->
                         val uri = item.requestMetadata.mediaUri ?: return@mapNotNull null
                         val text = uri.toString()
-                        val allowed = (text.startsWith(cache) && ".." !in text) || text.startsWith("content://media/")
+                        val allowed = (text.startsWith(cache) && ".." !in text) || text.startsWith("content://media/") || text.startsWith("https://")
                         if (allowed) item.buildUpon().setUri(uri).build() else null
                     }.toMutableList()
                     return Futures.immediateFuture(resolved)
@@ -78,9 +78,26 @@ class PlaybackService : MediaSessionService() {
             AudioSettings.sleep.collectLatest { mode ->
                 player.pauseAtEndOfMediaItems = mode is SleepMode.EndOfTrack
                 if (mode is SleepMode.At) {
-                    delay((mode.deadline - System.currentTimeMillis()).coerceAtLeast(0))
-                    player.pause()
-                    AudioSettings.sleep.value = SleepMode.Off
+                    val fadeMs = if (mode.fade && !mode.finishSong) 20_000L else 0L
+                    delay((mode.deadline - fadeMs - System.currentTimeMillis()).coerceAtLeast(0))
+                    if (mode.finishSong) {
+                        // Selesaikan lagu: berhenti otomatis di akhir lagu ini.
+                        AudioSettings.sleep.value = SleepMode.EndOfTrack
+                    } else {
+                        val original = player.volume
+                        try {
+                            if (fadeMs > 0 && player.isPlaying) {
+                                for (step in 1..40) {
+                                    player.volume = original * (1 - step / 40f)
+                                    delay(fadeMs / 40)
+                                }
+                            }
+                            player.pause()
+                            AudioSettings.sleep.value = SleepMode.Off
+                        } finally {
+                            player.volume = original
+                        }
+                    }
                 }
             }
         }

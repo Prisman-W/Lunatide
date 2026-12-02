@@ -149,6 +149,7 @@ fun NowPlayingScreen(vm: MainViewModel, open: (Sheet) -> Unit, onClose: () -> Un
                 vm.message = text
             }
         }
+        if (p.error) SlantButton("↻ Coba lagi") { vm.retry() }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SlantButton("☾ ${timerLabel()}", selected = false) { open(Sheet.Timer) }
             SlantButton("Suara", selected = false) { open(Sheet.Sound) }

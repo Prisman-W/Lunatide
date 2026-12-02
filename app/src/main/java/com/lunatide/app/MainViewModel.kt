@@ -13,6 +13,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.lunatide.app.data.*
 import com.lunatide.app.playback.*
 import kotlinx.coroutines.*
@@ -31,7 +33,10 @@ data class PlayerUi(
     val volume: Float = 0.8f,
     val queue: List<Pair<String, String>> = emptyList(),
     val index: Int = 0,
+    val error: Boolean = false,
 )
+
+data class OnlineState(val results: List<Track> = emptyList(), val loading: Boolean = false, val error: String? = null)
 
 const val QUEST_SECONDS = 600
 
@@ -53,18 +58,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var authBusy by mutableStateOf(false); private set
     var lastTouch = System.currentTimeMillis(); private set
 
+    private val db = AppDb.get(app)
+    private var saved by mutableStateOf<Map<String, Track>>(emptyMap())
+    var online by mutableStateOf(OnlineState()); private set
+    private var trending = emptyList<Track>()
+    private var searchJob: Job? = null
+    var playbackError by mutableStateOf(false); private set
+
     private var playJob: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val id = mediaItem?.mediaId ?: return
+            playbackError = false
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) countPlay(id)
         }
 
-        override fun onPlayerError(error: PlaybackException) { message = "Lagu ini tidak bisa diputar" }
+        override fun onPlayerError(error: PlaybackException) {
+            playbackError = true
+            message = "Lagu ini tidak bisa diputar. Cek koneksi lalu coba lagi"
+        }
     }
 
     init {
+        viewModelScope.launch {
+            saved = runCatching { db.savedTracks().all() }.getOrDefault(emptyList()).associate { it.id to it.toTrack() }
+        }
         restoreSession()
         controllerFuture.addListener({
             val c = runCatching { controllerFuture.get() }.getOrNull()
@@ -186,11 +205,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- pustaka ----
-    fun allTracks(): List<Track> = Catalog.songs + (profile?.studio ?: emptyList()) + deviceTracks
+    fun allTracks(): List<Track> =
+        (Catalog.songs + (profile?.studio ?: emptyList()) + deviceTracks + saved.values + online.results + trending)
+            .distinctBy { it.id }
+
+    /** Simpan data lagu online ke database supaya tetap bisa ditampilkan setelah aplikasi dibuka lagi. */
+    private fun remember(track: Track?) {
+        if (track == null || !track.isOnline || track.id in saved) return
+        saved = saved + (track.id to track)
+        viewModelScope.launch(Dispatchers.IO) { runCatching { db.savedTracks().upsert(SavedTrack.from(track)) } }
+    }
+
+    private fun blockedByWifiOnly(tracks: List<Track>): Boolean {
+        if (profile?.wifiOnly != true || tracks.none { it.isOnline }) return false
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
+        if (!wifi) message = "Mode Wi-Fi saja aktif. Sambungkan Wi-Fi atau matikan di Profil"
+        return !wifi
+    }
+
+    fun setWifiOnly(v: Boolean) = update { it.copy(wifiOnly = v) }
+
+    /** Kosong = lagu tren. Pencarian ditunda 450 ms agar tidak mengirim permintaan di tiap huruf. */
+    fun searchOnline(query: String) {
+        searchJob?.cancel()
+        val q = query.trim()
+        searchJob = viewModelScope.launch {
+            if (q.isNotEmpty()) delay(450)
+            if (q.isEmpty() && trending.isNotEmpty()) { online = OnlineState(trending); return@launch }
+            online = online.copy(loading = true, error = null)
+            try {
+                val list = withContext(Dispatchers.IO) { if (q.isEmpty()) Audius.trending() else Audius.search(q) }
+                if (q.isEmpty()) trending = list
+                online = OnlineState(list)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                online = OnlineState(error = "Tidak bisa terhubung ke Audius. Cek data atau Wi-Fi, lalu coba lagi.")
+            }
+        }
+    }
+
+    fun retry() {
+        playbackError = false
+        controller?.run { prepare(); play() }
+    }
     fun track(id: String) = allTracks().firstOrNull { it.id == id }
 
     fun toggleLike(id: String) = update {
-        if (id in it.likes) it.copy(likes = it.likes - id) else it.copy(likes = it.likes + id, xp = it.xp + 5)
+        if (id in it.likes) it.copy(likes = it.likes - id) else { remember(track(id)); it.copy(likes = it.likes + id, xp = it.xp + 5) }
     }
 
     fun createPlaylist(name: String): Boolean {
@@ -207,6 +272,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlaylistTrack(name: String, id: String) = update {
         val list = it.playlists[name] ?: return@update it
+        if (id !in list) remember(track(id))
         it.copy(playlists = it.playlists + (name to if (id in list) list - id else list + id))
     }
 
@@ -258,6 +324,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(tracks: List<Track>, start: Int = 0) {
         if (tracks.isEmpty()) { message = "Daftar masih kosong"; return }
+        if (blockedByWifiOnly(tracks)) return
+        playbackError = false
+        remember(tracks.getOrNull(start))
         withItems(tracks, true) { c, items ->
             c.setMediaItems(items, start, 0)
             c.prepare()
@@ -266,7 +335,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun enqueue(track: Track, next: Boolean) = withItems(listOf(track), false) { c, items ->
+    fun enqueue(track: Track, next: Boolean) {
+        if (blockedByWifiOnly(listOf(track))) return
+        remember(track)
+        enqueueNow(track, next)
+    }
+
+    private fun enqueueNow(track: Track, next: Boolean) = withItems(listOf(track), false) { c, items ->
         val at = if (next && c.mediaItemCount > 0) c.currentMediaItemIndex + 1 else c.mediaItemCount
         c.addMediaItem(at, items[0])
         c.prepare()
@@ -280,6 +355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle() {
         val c = controller ?: return
+        playbackError = false
         if (c.mediaItemCount == 0) play(Catalog.songs)
         else if (c.isPlaying) c.pause()
         else {
@@ -309,14 +385,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         update { it.copy(eqPreset = preset) }
     }
 
-    fun setSleep(minutes: Int?) {
-        AudioSettings.sleep.value = when (minutes) {
-            null -> SleepMode.EndOfTrack
-            0 -> SleepMode.Off
-            else -> SleepMode.At(System.currentTimeMillis() + minutes * 60_000L, minutes)
-        }
-        message = if (minutes == 0) "Timer mati" else "Timer tidur aktif"
+    fun startSleep(minutes: Int, finishSong: Boolean, fade: Boolean) {
+        val m = minutes.coerceIn(1, 1439)
+        AudioSettings.sleep.value = SleepMode.At(System.currentTimeMillis() + m * 60_000L, m, finishSong, fade)
+        message = "Timer tidur $m menit aktif"
     }
+
+    fun sleepEndOfTrack() { AudioSettings.sleep.value = SleepMode.EndOfTrack; message = "Berhenti di akhir lagu" }
+    fun sleepOff() { AudioSettings.sleep.value = SleepMode.Off; message = "Timer mati" }
 
     fun setCalm(v: Boolean) = update { it.copy(calm = v) }
     fun setIdle(seconds: Int) = update { it.copy(idleSeconds = seconds) }
@@ -371,6 +447,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             volume = c.volume,
             queue = queue,
             index = c.currentMediaItemIndex,
+            error = playbackError,
         )
     }
 

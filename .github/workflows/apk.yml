@@ -1,5 +1,14 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nightly
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -8,8 +17,25 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleDebug
+      - name: Tes dan build
+        env:
+          # Kunci tetap untuk app pribadi ini. Jangan jadikan repo publik tanpa mengganti kunci.
+          KEYSTORE_FILE: ${{ github.workspace }}/signing/release.jks
+          KEYSTORE_PASSWORD: ff9ccf3395f30e8196b1cdd3
+          KEY_ALIAS: lunatide
+          KEY_PASSWORD: ff9ccf3395f30e8196b1cdd3
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleRelease
+      - name: Beri nama APK
+        run: cp app/build/outputs/apk/release/app-release.apk Lunatide.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: lunatide-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: lunatide-apk
+          path: Lunatide.apk
+      - name: Terbitkan rilis nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Build #${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA:0:7}. Versi uji, mungkin belum stabil."
+          gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease --title "Lunatide Nightly" --notes "$NOTES" --target "$GITHUB_SHA"
+          gh release upload nightly Lunatide.apk --clobber
+          gh release edit nightly --notes "$NOTES" --target "$GITHUB_SHA" --prerelease
