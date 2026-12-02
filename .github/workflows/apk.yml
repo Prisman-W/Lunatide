@@ -17,13 +17,18 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Periksa rahasia
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::Buat rahasia KEYSTORE_PASSWORD di Settings > Secrets and variables > Actions."; exit 1; }
       - name: Tes dan build
         env:
-          # Kunci tetap untuk app pribadi ini. Jangan jadikan repo publik tanpa mengganti kunci.
+          # File kunci ada di repo, tetapi hanya bisa dipakai dengan kata sandi dari rahasia KEYSTORE_PASSWORD.
           KEYSTORE_FILE: ${{ github.workspace }}/signing/release.jks
-          KEYSTORE_PASSWORD: ff9ccf3395f30e8196b1cdd3
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: lunatide
-          KEY_PASSWORD: ff9ccf3395f30e8196b1cdd3
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleRelease
       - name: Beri nama APK
         run: cp app/build/outputs/apk/release/app-release.apk Lunatide.apk

@@ -16,3 +16,6 @@ mode diam, mode kalem.
 ## Catatan
 - Proyek belum pernah di-build dengan Android SDK.
 - PIN hanya kunci profil lokal, bukan enkripsi data.
+
+## Rilis
+Build otomatis lewat GitHub Actions. Tambahkan rahasia `KEYSTORE_PASSWORD` di Settings > Secrets and variables > Actions agar build bisa menandatangani APK. File `signing/release.jks` aman dipublikasikan selama kata sandinya tetap rahasia.
