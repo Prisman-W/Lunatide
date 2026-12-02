@@ -64,12 +64,12 @@ class FiturTest {
         val settle = System.currentTimeMillis() + 1_500
         while (System.currentTimeMillis() < settle) { find(text, exact)?.let { return it }; Thread.sleep(200) }
         val w = device.displayWidth; val h = device.displayHeight
-        repeat(8) {
-            device.swipe(w / 2, (h * 0.78).toInt(), w / 2, (h * 0.32).toInt(), 18); Thread.sleep(250)
+        repeat(14) {
+            device.swipe(w / 2, (h * 0.70).toInt(), w / 2, (h * 0.40).toInt(), 60); Thread.sleep(700)
             find(text, exact)?.let { return it }
         }
-        repeat(14) {
-            device.swipe(w / 2, (h * 0.32).toInt(), w / 2, (h * 0.78).toInt(), 18); Thread.sleep(250)
+        repeat(20) {
+            device.swipe(w / 2, (h * 0.40).toInt(), w / 2, (h * 0.70).toInt(), 60); Thread.sleep(700)
             find(text, exact)?.let { return it }
         }
         fail("Tidak ketemu setelah digeser: \"$text\". Layar berisi: ${dump()}")
