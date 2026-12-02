@@ -4,7 +4,7 @@ dependencyResolutionManagement {
     repositories {
         google(); mavenCentral()
         // NewPipeExtractor hanya tersedia lewat JitPack.
-        maven("https://jitpack.io") { content { includeGroup("com.github.teamnewpipe.NewPipeExtractor"); includeGroup("com.github.teamnewpipe") } }
+        maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\..*") } }
     }
 }
 rootProject.name = "Lunatide"
