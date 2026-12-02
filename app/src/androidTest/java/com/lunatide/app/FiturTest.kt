@@ -80,9 +80,13 @@ class FiturTest {
     }
     private fun pin(code: String) = code.forEach { tap(it.toString(), exact = true) }
 
+    private val gagal = mutableListOf<String>()
+
+    /** Langkah yang gagal dicatat, lalu langkah berikutnya tetap dicoba supaya satu putaran memberi laporan lengkap. */
     private fun step(name: String, block: () -> Unit) {
         Log.i("FiturTest", "LANGKAH: $name")
-        try { block() } catch (e: Throwable) { throw AssertionError("Langkah \"$name\" gagal: ${e.message}", e) }
+        try { block(); Log.i("FiturTest", "LOLOS: $name") }
+        catch (e: Throwable) { Log.e("FiturTest", "GAGAL: $name -> ${e.message}"); gagal += "$name: ${e.message}" }
     }
 
     // ---- alur ----
@@ -94,7 +98,7 @@ class FiturTest {
             waitRes("tab-HOME", 40_000)
         }
         step("beranda") {
-            waitFor("Misi harian"); waitFor("Rilisan malam")
+            waitFor("Misi harian"); scrollTo("Rilisan malam")
         }
         step("putar lagu sintesis") {
             tap("Pasang Tengah Malam")
@@ -184,5 +188,6 @@ class FiturTest {
             pin("1234")
             waitRes("tab-HOME", 40_000)
         }
+        if (gagal.isNotEmpty()) fail("${gagal.size} langkah gagal:\n" + gagal.joinToString("\n"))
     }
 }

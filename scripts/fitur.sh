@@ -7,6 +7,6 @@ adb logcat -c
 code=$?
 adb logcat -d > logcat-fitur.txt
 echo "=== FiturTest ==="
-grep -E "FiturTest|FATAL EXCEPTION" logcat-fitur.txt | head -60
+grep -E "FiturTest|FATAL EXCEPTION" logcat-fitur.txt | grep -E "LOLOS|GAGAL|FATAL" | cut -c1-600 | head -60
 grep -B2 -A25 "FATAL EXCEPTION" logcat-fitur.txt | head -80
 exit $code
