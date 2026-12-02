@@ -18,6 +18,7 @@ import android.net.NetworkCapabilities
 import com.lunatide.app.data.*
 import com.lunatide.app.playback.*
 import kotlinx.coroutines.*
+import java.io.IOException
 import java.time.LocalDate
 
 data class PlayerUi(
@@ -237,13 +238,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (q.isEmpty() && trending.isNotEmpty()) { online = OnlineState(trending); return@launch }
             online = online.copy(loading = true, error = null)
             try {
-                val list = withContext(Dispatchers.IO) { if (q.isEmpty()) Audius.trending() else Audius.search(q) }
+                val (yt, au) = withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        val a = async { runCatching { if (q.isEmpty()) YouTube.trending() else YouTube.search(q) } }
+                        val b = async { runCatching { if (q.isEmpty()) Audius.trending() else Audius.search(q) } }
+                        a.await() to b.await()
+                    }
+                }
+                // Gagal di satu sumber tidak menggagalkan yang lain; error hanya kalau keduanya gagal.
+                if (yt.isFailure && au.isFailure) throw yt.exceptionOrNull() ?: IOException("Tidak bisa terhubung")
+                val list = (yt.getOrDefault(emptyList()) + au.getOrDefault(emptyList())).distinctBy { it.id }
                 if (q.isEmpty()) trending = list
                 online = OnlineState(list)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                online = OnlineState(error = "Tidak bisa terhubung ke Audius. Cek data atau Wi-Fi, lalu coba lagi.")
+                online = OnlineState(error = "Tidak bisa terhubung ke sumber musik online. Cek data atau Wi-Fi, lalu coba lagi.")
             }
         }
     }

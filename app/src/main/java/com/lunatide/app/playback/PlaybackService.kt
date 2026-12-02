@@ -10,7 +10,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -32,7 +36,16 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Alamat googlevideo hanya mau dibuka dengan User-Agent yang cocok dengan klien yang membuatnya (parameter "c").
+        val sources = ResolvingDataSource.Factory(
+            DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)),
+        ) { spec ->
+            if (spec.uri.host?.endsWith("googlevideo.com") == true) {
+                spec.withRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to youtubeUserAgent(spec.uri.getQueryParameter("c"))))
+            } else spec
+        }
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -61,7 +74,7 @@ class PlaybackService : MediaSessionService() {
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> {
-                    // Terima file cache sendiri, MediaStore, dan stream https (Audius).
+                    // Terima file cache sendiri, MediaStore, dan stream https (Audius, YouTube).
                     val cache = "file://" + cacheDir.absolutePath
                     val resolved = mediaItems.mapNotNull { item ->
                         val uri = item.requestMetadata.mediaUri ?: return@mapNotNull null
@@ -129,4 +142,11 @@ class PlaybackService : MediaSessionService() {
         session = null
         super.onDestroy()
     }
+}
+
+private fun youtubeUserAgent(client: String?) = when (client) {
+    "ANDROID" -> "com.google.android.youtube/19.44.38 (Linux; U; Android 14) gzip"
+    "ANDROID_VR" -> "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+    "IOS" -> "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"
+    else -> "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
 }

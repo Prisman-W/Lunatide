@@ -10,6 +10,7 @@ import com.lunatide.app.audio.Synth
 import com.lunatide.app.data.Audius
 import com.lunatide.app.data.Mood
 import com.lunatide.app.data.Track
+import com.lunatide.app.data.YouTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,7 +26,9 @@ class TrackFiles(private val context: Context) {
         val raw = track.uri
         val uri = when {
             raw == null -> Uri.fromFile(wav(track))
-            track.isOnline -> Uri.parse(withContext(Dispatchers.IO) { Audius.streamUrl(raw.removePrefix("audius:")) })
+            track.isOnline -> Uri.parse(withContext(Dispatchers.IO) {
+                if (raw.startsWith("yt:")) YouTube.streamUrl(raw.removePrefix("yt:")) else Audius.streamUrl(raw.removePrefix("audius:"))
+            })
             else -> Uri.parse(raw)
         }
         return MediaItem.Builder()

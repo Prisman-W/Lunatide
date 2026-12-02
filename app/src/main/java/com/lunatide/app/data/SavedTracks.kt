@@ -22,7 +22,7 @@ data class SavedTrack(
 ) {
     fun toTrack() = Track(
         id = id, title = title, mood = Mood.TENANG, artist = artist,
-        seed = id.hashCode() and 0x7fffffff, uri = "audius:${id.removePrefix("au:")}",
+        seed = id.hashCode() and 0x7fffffff, uri = if (id.startsWith("yt:")) id else "audius:${id.removePrefix("au:")}",
         localDurationMs = durationMs, artwork = artwork,
     )
 

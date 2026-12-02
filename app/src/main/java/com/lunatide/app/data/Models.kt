@@ -25,7 +25,12 @@ data class Track(
     val artwork: String? = null,
 ) {
     val durationMs: Long get() = if (uri != null) localDurationMs else bars * 240_000L / bpm
-    val isOnline: Boolean get() = uri?.startsWith("audius:") == true
+    val isOnline: Boolean get() = uri?.startsWith("audius:") == true || uri?.startsWith("yt:") == true
+    val sourceLabel: String? get() = when {
+        uri?.startsWith("yt:") == true -> "YouTube Music"
+        uri?.startsWith("audius:") == true -> "Audius"
+        else -> null
+    }
 }
 
 object Catalog {

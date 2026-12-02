@@ -115,7 +115,7 @@ fun TrackRow(
             Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
                 if (track.uri == null) "${track.artist} · ${track.mood.label} · ${time(track.durationMs)}"
-                else "${track.artist} · ${time(track.durationMs)}" + if (track.isOnline) " · Audius" else "",
+                else "${track.artist} · ${time(track.durationMs)}" + (track.sourceLabel?.let { " · $it" } ?: ""),
                 color = if (active) Foam else Muted, maxLines = 1, style = MaterialTheme.typography.bodySmall,
             )
         }

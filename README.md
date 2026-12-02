@@ -13,6 +13,13 @@ pencarian dan urutan, scan musik perangkat, Studio (rakit lagu sendiri), Ramalan
 misi harian, level, pencapaian, statistik 7 hari, equalizer, kecepatan, timer tidur,
 mode diam, mode kalem.
 
+## Sumber musik online
+- **Audius**: API resmi dan gratis, artis dikreditkan.
+- **YouTube Music**: lewat [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (InnerTube, **tidak resmi**). Tidak ada izin dari Google, melanggar Ketentuan Layanan YouTube, bisa berhenti bekerja kapan saja, dan semua hak cipta milik pemiliknya. Pakai atas risiko sendiri. Tidak ada kode Metrolist yang disalin.
+
+## Lisensi
+GPL-3.0 (lihat `LICENSE`), karena memakai NewPipeExtractor yang berlisensi GPL-3.0.
+
 ## Catatan
 - Proyek belum pernah di-build dengan Android SDK.
 - PIN hanya kunci profil lokal, bukan enkripsi data.

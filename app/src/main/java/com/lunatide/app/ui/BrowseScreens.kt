@@ -117,7 +117,7 @@ fun SearchScreen(vm: MainViewModel, profile: Profile, open: (Sheet) -> Unit) {
         if (vm.online.error == null && !vm.online.loading && vm.online.results.isNotEmpty()) trackList(vm, vm.online.results, "online", open)
         else if (vm.online.error == null && !vm.online.loading) item(key = "online-empty") { Text("Tidak ada hasil online.", color = Muted) }
         item(key = "online-credit") {
-            Text("Musik online dari Audius. Hak cipta milik para artis. Memutar online memakai kuota internet.",
+            Text("Musik online dari YouTube Music (tidak resmi) dan Audius. Hak cipta milik para pemiliknya. Memutar online memakai kuota internet.",
                 color = Muted, style = MaterialTheme.typography.bodySmall)
         }
         item { Heading("Koleksimu") }
