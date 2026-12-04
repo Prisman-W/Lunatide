@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.audiofx.Equalizer
 import androidx.annotation.OptIn
 import android.net.Uri
+import android.util.Log
 import com.lunatide.app.data.Audius
 import com.lunatide.app.data.YouTube
 import androidx.media3.common.AudioAttributes
@@ -45,12 +46,17 @@ class PlaybackService : MediaSessionService() {
         ) { spec ->
             var out = spec
             // Lagu online hanya membawa ID. Alamat asli dibuka di sini (thread pemuat, boleh memblokir), saat lagu dimainkan.
+            val began = System.currentTimeMillis()
             try {
                 when (spec.uri.scheme) {
                     LAZY_YT -> out = out.withUri(Uri.parse(YouTube.streamUrl(spec.uri.schemeSpecificPart)))
                     LAZY_AUDIUS -> out = out.withUri(Uri.parse(Audius.streamUrl(spec.uri.schemeSpecificPart)))
                 }
+                if (spec.uri.scheme == LAZY_YT || spec.uri.scheme == LAZY_AUDIUS) {
+                    Log.i("LunatideStream", "ok ${spec.uri.scheme} ${spec.uri.schemeSpecificPart} ${System.currentTimeMillis() - began}ms")
+                }
             } catch (e: Exception) {
+                Log.w("LunatideStream", "gagal ${spec.uri.scheme} ${spec.uri.schemeSpecificPart}: $e")
                 throw java.io.IOException("Tidak bisa membuka audio online: ${e.message}", e)
             }
             if (out.uri.host?.endsWith("googlevideo.com") == true) {

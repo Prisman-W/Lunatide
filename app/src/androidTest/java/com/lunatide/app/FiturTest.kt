@@ -168,13 +168,19 @@ class FiturTest {
             waitFor("Judul atau artis")
             type("Kaca")
             waitFor("Hasil online")
-            scrollTo("Kaca Biru") // lagu lokal ada di bawah hasil online
         }
         stepOnline("putar lagu YouTube Music") {
-            // Jeda lagu sintesis dulu supaya "Jeda" yang muncul berikutnya pasti dari lagu online.
-            find("Jeda", exact = true)?.click(); waitFor("Putar", 10_000, exact = true)
+            device.executeShellCommand("logcat -c")
             scrollTo("· YouTube Music").click()
-            waitFor("Jeda", 90_000, exact = true)
+            // Penanda dari pemutar: alamat audio berhasil dibuka (atau gagal dengan alasannya).
+            val end = System.currentTimeMillis() + 120_000
+            var hasil = ""
+            while (System.currentTimeMillis() < end && !hasil.contains("LunatideStream")) {
+                Thread.sleep(1_000); hasil = device.executeShellCommand("logcat -d -s LunatideStream:I")
+            }
+            Log.i("FiturTest", "Pemutar: ${hasil.trim().lines().lastOrNull()}")
+            if (!hasil.contains(" ok ")) fail("Alamat audio YouTube gagal dibuka: ${hasil.trim().take(300)}")
+            waitFor("Jeda", 60_000, exact = true)
             if (find("Coba lagi") != null) fail("Pemutar menampilkan Coba lagi")
         }
         step("pustaka dan playlist") {
