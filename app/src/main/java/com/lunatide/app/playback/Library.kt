@@ -26,9 +26,10 @@ class TrackFiles(private val context: Context) {
         val raw = track.uri
         val uri = when {
             raw == null -> Uri.fromFile(wav(track))
-            track.isOnline -> Uri.parse(withContext(Dispatchers.IO) {
-                if (raw.startsWith("yt:")) YouTube.streamUrl(raw.removePrefix("yt:")) else Audius.streamUrl(raw.removePrefix("audius:"))
-            })
+            // Alamat asli dibuka nanti oleh pemutar, hanya untuk lagu yang benar-benar dimainkan (lihat PlaybackService).
+            track.isOnline -> Uri.parse(
+                if (raw.startsWith("yt:")) "$LAZY_YT:${raw.removePrefix("yt:")}" else "$LAZY_AUDIUS:${raw.removePrefix("audius:")}",
+            )
             else -> Uri.parse(raw)
         }
         return MediaItem.Builder()

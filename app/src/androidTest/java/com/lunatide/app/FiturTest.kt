@@ -98,6 +98,13 @@ class FiturTest {
         catch (e: Throwable) { Log.e("FiturTest", "GAGAL: $name -> ${e.message}"); gagal += "$name: ${e.message}"; pulihkan() }
     }
 
+    /** Langkah yang bergantung jaringan luar (YouTube/Audius): gagal hanya jadi peringatan di log, tidak menggagalkan rilis. */
+    private fun stepOnline(name: String, block: () -> Unit) {
+        Log.i("FiturTest", "LANGKAH ONLINE: $name")
+        try { block(); Log.i("FiturTest", "LOLOS ONLINE: $name") }
+        catch (e: Throwable) { Log.e("FiturTest", "PERINGATAN ONLINE: $name -> ${e.message}"); pulihkan() }
+    }
+
     /** Tutup panel yang tertinggal supaya langkah berikutnya mulai dari layar utama. */
     private fun pulihkan() {
         runCatching {
@@ -162,6 +169,13 @@ class FiturTest {
             type("Kaca")
             waitFor("Hasil online")
             scrollTo("Kaca Biru") // lagu lokal ada di bawah hasil online
+        }
+        stepOnline("putar lagu YouTube Music") {
+            // Jeda lagu sintesis dulu supaya "Jeda" yang muncul berikutnya pasti dari lagu online.
+            find("Jeda", exact = true)?.click(); waitFor("Putar", 10_000, exact = true)
+            scrollTo("· YouTube Music").click()
+            waitFor("Jeda", 90_000, exact = true)
+            if (find("Coba lagi") != null) fail("Pemutar menampilkan Coba lagi")
         }
         step("pustaka dan playlist") {
             tab("LIBRARY")

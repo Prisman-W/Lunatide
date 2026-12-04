@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.Equalizer
 import androidx.annotation.OptIn
+import android.net.Uri
+import com.lunatide.app.data.Audius
+import com.lunatide.app.data.YouTube
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -40,9 +43,20 @@ class PlaybackService : MediaSessionService() {
         val sources = ResolvingDataSource.Factory(
             DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)),
         ) { spec ->
-            if (spec.uri.host?.endsWith("googlevideo.com") == true) {
-                spec.withRequestHeaders(spec.httpRequestHeaders + ("User-Agent" to youtubeUserAgent(spec.uri.getQueryParameter("c"))))
-            } else spec
+            var out = spec
+            // Lagu online hanya membawa ID. Alamat asli dibuka di sini (thread pemuat, boleh memblokir), saat lagu dimainkan.
+            try {
+                when (spec.uri.scheme) {
+                    LAZY_YT -> out = out.withUri(Uri.parse(YouTube.streamUrl(spec.uri.schemeSpecificPart)))
+                    LAZY_AUDIUS -> out = out.withUri(Uri.parse(Audius.streamUrl(spec.uri.schemeSpecificPart)))
+                }
+            } catch (e: Exception) {
+                throw java.io.IOException("Tidak bisa membuka audio online: ${e.message}", e)
+            }
+            if (out.uri.host?.endsWith("googlevideo.com") == true) {
+                out = out.withRequestHeaders(out.httpRequestHeaders + ("User-Agent" to youtubeUserAgent(out.uri.getQueryParameter("c"))))
+            }
+            out
         }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
@@ -74,12 +88,13 @@ class PlaybackService : MediaSessionService() {
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> {
-                    // Terima file cache sendiri, MediaStore, dan stream https (Audius, YouTube).
+                    // Terima file cache sendiri, MediaStore, stream https, dan ID lagu online yang dibuka saat diputar.
                     val cache = "file://" + cacheDir.absolutePath
                     val resolved = mediaItems.mapNotNull { item ->
                         val uri = item.requestMetadata.mediaUri ?: return@mapNotNull null
                         val text = uri.toString()
-                        val allowed = (text.startsWith(cache) && ".." !in text) || text.startsWith("content://media/") || text.startsWith("https://")
+                        val allowed = (text.startsWith(cache) && ".." !in text) || text.startsWith("content://media/") || text.startsWith("https://") ||
+                            text.startsWith("$LAZY_YT:") || text.startsWith("$LAZY_AUDIUS:")
                         if (allowed) item.buildUpon().setUri(uri).build() else null
                     }.toMutableList()
                     return Futures.immediateFuture(resolved)
@@ -143,6 +158,9 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+const val LAZY_YT = "lunatide-yt"
+const val LAZY_AUDIUS = "lunatide-audius"
 
 private fun youtubeUserAgent(client: String?) = when (client) {
     "ANDROID" -> "com.google.android.youtube/19.44.38 (Linux; U; Android 14) gzip"
